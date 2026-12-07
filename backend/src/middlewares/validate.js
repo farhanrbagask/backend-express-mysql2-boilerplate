@@ -9,7 +9,7 @@ const validate = (schema) => (req, res, next) => {
 
     if (!result.success) {
         // Ambil pesan error pertama
-        const errorMessage = result.error.errors[0].message;
+        const errorMessage = result.error.issues[0].message;
         return res.status(400).json({ 
             success: false, 
             message: errorMessage 
