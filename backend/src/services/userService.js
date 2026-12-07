@@ -1,8 +1,9 @@
-// src/services/authService.js
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const userModel = require('../models/userModel');
+const otpService = require('./otpService'); // Import OTP service
 require('dotenv').config();
+
+// REGISTER — Sekarang dengan OTP!
 
 const registerUser = async (data) => {
     const { name, email, password, confirmPassword } = data;
@@ -21,7 +22,7 @@ const registerUser = async (data) => {
         throw error;
     }
 
-    // Aturan bisnis: Email user harus unik[cite: 1]
+    // Cek email sudah terdaftar
     const existingUser = await userModel.findUserByEmail(email);
     if (existingUser) {
         const error = new Error("Email sudah terdaftar");
@@ -29,17 +30,29 @@ const registerUser = async (data) => {
         throw error;
     }
 
-    // Aturan bisnis: Password disimpan dalam bentuk hash[cite: 1]
+    // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
-    
-    // Memanggil Reposirory
-    const newUser = await userRepository.createUser(name, email, hashedPassword);
+
+    // Simpan user baru is_verified masih false
+    const newUser = await userModel.createUser(name, email, hashedPassword);
+
+    // BARU: Kirim OTP ke email untuk verifikasi
+    // Kita panggil sendOtp dari otpService dengan purpose "verify-email"
+    await otpService.sendOtp(email, 'verify-email');
+
     return newUser;
 };
 
+
+// LOGIN — Sekarang dengan 2FA (OTP)!
+
+// PERUBAHAN BESAR:
+// password benar → langsung dapat JWT token
+// password benar → kirim OTP → user verifikasi OTP → baru dapat JWT
 const loginUser = async (data) => {
     const { email, password } = data;
 
+    // Cari user berdasarkan email
     const user = await userModel.findUserByEmail(email);
     if (!user) {
         const error = new Error("Email atau password salah");
@@ -47,6 +60,7 @@ const loginUser = async (data) => {
         throw error;
     }
 
+    // Cek password
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
         const error = new Error("Email atau password salah");
@@ -54,16 +68,22 @@ const loginUser = async (data) => {
         throw error;
     }
 
-    // Backend menghasilkan JWT setelah login berhasil[cite: 1]
-    const token = jwt.sign(
-        { id: user.id, email: user.email }, 
-        process.env.JWT_SECRET, 
-        { expiresIn: '24h' }
-    );
+    // BARU: Cek apakah email sudah diverifikasi
+    // User yang belum verifikasi email TIDAK boleh login
+    if (!user.is_verified) {
+        const error = new Error("Email belum diverifikasi. Silakan cek email untuk kode OTP");
+        error.statusCode = 403;
+        throw error;
+    }
 
+    // BARU: Kirim OTP untuk login (2FA)
+    // JWT TIDAK diberikan di sini! User harus verifikasi OTP dulu.
+    await otpService.sendOtp(email, 'login');
+
+    // Kembalikan info bahwa OTP sudah dikirim (TANPA token!)
     return {
-        user: { id: user.id, name: user.name, email: user.email },
-        token: token
+        message: "Kode OTP telah dikirim ke email Anda",
+        email: user.email
     };
 };
 
