@@ -14,7 +14,7 @@ const sendOtpSchema = z.object({
     body: z.object({
         email: z.string().email("Format email tidak valid"),
         purpose: z.enum(['verify-email', 'login'], {
-            errorMap: () => ({ message: "Purpose harus 'verify-email' atau 'login'" })
+            message: "Purpose harus 'verify-email' atau 'login'" 
         })
     })
 });

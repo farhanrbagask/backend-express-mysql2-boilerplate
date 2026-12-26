@@ -1,5 +1,3 @@
-// src/controllers/otpController.js
-
 const otpService = require('../services/otpService');
 
 /**

@@ -1,6 +1,4 @@
 // src/utils/sendEmail.js
-
-// Nodemailer = library untuk mengirim email dari Node.js
 const nodemailer = require('nodemailer');
 require('dotenv').config();
 
